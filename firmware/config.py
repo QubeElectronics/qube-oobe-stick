@@ -1,9 +1,17 @@
 # Settings for the OOBE local-account injector.
 
-# Keyboard layout of the TARGET PC at OOBE. Must match, or symbols like " \ @
-# come out wrong. Windows OOBE uses the layout for its region.
-#   "UK" = English (United Kingdom)
-#   "US" = English (United States)
+# Keyboard layout of the TARGET PC at OOBE. MUST match the OOBE keyboard, or
+# symbols like \ : | @ come out wrong and the command fails.
+#
+# Supported codes (Latin-script Windows layouts):
+#   "UK" English (United Kingdom)   -- TESTED end-to-end on real hardware
+#   "US" English (United States)    -- command verified, not full-OOBE tested
+#   "DE" German      "FR" French    "ES" Spanish    "IT" Italian
+#   "BR" Portuguese(Brazil)         "DA" Danish     "SW" Swedish
+#   "PO" Polish      "CZ" Czech     "HU" Hungarian  "TR" Turkish
+# All except UK are UNTESTED: the layout library is included and should produce
+# the right symbols, but nobody has confirmed a full OOBE run. Please report back.
+# Non-Latin layouts (Cyrillic, Greek, Arabic, etc.) are NOT supported.
 LAYOUT = "UK"
 
 # WS2812 NeoPixel byte order. This board uses RGB (not the common GRB), so

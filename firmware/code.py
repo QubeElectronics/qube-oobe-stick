@@ -159,11 +159,34 @@ def main():
 
     kbd = Keyboard(usb_hid.devices)
 
+    # Map a LAYOUT code to its CircuitPython layout module. One firmware, many
+    # layouts. US is built into adafruit_hid; the rest are Neradoc's win_* libs
+    # shipped in lib/. Only UK is fully tested end-to-end (see README).
     layout_name = getattr(config, "LAYOUT", "US").upper()
-    if layout_name == "UK":
-        from keyboard_layout_win_uk import KeyboardLayout as KLayout
-    else:
+    layout_modules = {
+        "UK": "keyboard_layout_win_uk",
+        "DE": "keyboard_layout_win_de",
+        "FR": "keyboard_layout_win_fr",
+        "ES": "keyboard_layout_win_es",
+        "IT": "keyboard_layout_win_it",
+        "BR": "keyboard_layout_win_br",
+        "DA": "keyboard_layout_win_da",
+        "SW": "keyboard_layout_win_sw",
+        "PO": "keyboard_layout_win_po",
+        "CZ": "keyboard_layout_win_cz",
+        "HU": "keyboard_layout_win_hu",
+        "TR": "keyboard_layout_win_tr",
+    }
+    try:
+        if layout_name == "US":
+            from adafruit_hid.keyboard_layout_us import KeyboardLayoutUS as KLayout
+        else:
+            mod = __import__(layout_modules[layout_name])
+            KLayout = mod.KeyboardLayout
+    except (KeyError, ImportError) as e:
+        print("unknown/missing LAYOUT", layout_name, "->", repr(e), "- falling back to US")
         from adafruit_hid.keyboard_layout_us import KeyboardLayoutUS as KLayout
+        layout_name = "US (fallback)"
     layout = KLayout(kbd)
     print("keyboard ready, layout:", layout_name)
 

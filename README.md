@@ -12,6 +12,12 @@ Scope: the stick gets you TO Windows' local-account path. It does NOT fill in a
 username or password, you create the account yourself. It just removes the wall
 that blocks the offline/local option.
 
+## Download (no build tools needed)
+
+Grab the ready-made flasher from the **[Releases](../../releases/latest)** page:
+download `OOBE-Stick-Flasher-vX.Y.zip`, unzip it, plug in an RP2040-USB board,
+and double-click `Flash OOBE Drive.cmd`. See `README-FIRST.txt` inside the zip.
+
 ## The board
 
 Built on a nologo "RP2040-USB" board (RP2040 with an onboard USB-A male plug, so
@@ -92,6 +98,36 @@ Three fallbacks total (BypassNRO.cmd, registry flag, ms-cxh dialog) so the stick
 keeps working as Microsoft removes individual methods over time. No single
 Windows version is guaranteed; it works as long as at least one method survives
 on that machine's patch level.
+
+## Keyboard layout support
+
+The command contains symbols (`\ : | & ( )`) whose key positions differ between
+layouts, so `LAYOUT` in `config.py` MUST match the target PC's OOBE keyboard or
+the command types wrong and fails. Set it to one of:
+
+| Code | Layout                     | Status                                    |
+|------|----------------------------|-------------------------------------------|
+| `UK` | English (United Kingdom)   | TESTED end-to-end on real hardware        |
+| `US` | English (United States)    | command + layout logic verified; no full-OOBE run |
+| `DE` | German                     | included, UNTESTED                        |
+| `FR` | French                     | included, UNTESTED                        |
+| `ES` | Spanish                    | included, UNTESTED                        |
+| `IT` | Italian                    | included, UNTESTED                        |
+| `BR` | Portuguese (Brazil)        | included, UNTESTED                        |
+| `DA` | Danish                     | included, UNTESTED                        |
+| `SW` | Swedish                    | included, UNTESTED                        |
+| `PO` | Polish                     | included, UNTESTED                        |
+| `CZ` | Czech                      | included, UNTESTED                        |
+| `HU` | Hungarian                  | included, UNTESTED                        |
+| `TR` | Turkish                    | included, UNTESTED                        |
+
+"UNTESTED" means the layout library is bundled and should produce the right
+symbols, but nobody has confirmed a full OOBE run on that layout. If you try one,
+please open an issue with the result so the status can be updated. If `LAYOUT` is
+set to something unknown, the firmware falls back to US.
+
+Non-Latin layouts (Cyrillic, Greek, Arabic, etc.) are NOT supported, the command
+is ASCII and those layouts cannot type it directly.
 
 ## LED status (onboard NeoPixel, GP22, RGB order)
 
