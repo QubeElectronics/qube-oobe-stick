@@ -18,10 +18,21 @@ $Uf2 = Join-Path $Payload 'circuitpython.uf2'
 function Say($msg, $color = 'White') { Write-Host $msg -ForegroundColor $color }
 function Line { Say ('-' * 60) 'DarkGray' }
 
+function Get-DrivesByLabel($label) {
+    @(Get-Volume -ErrorAction SilentlyContinue |
+        Where-Object { $_.FileSystemLabel -eq $label -and $_.DriveLetter })
+}
+
 function Get-DriveByLabel($label) {
-    Get-Volume -ErrorAction SilentlyContinue |
-        Where-Object { $_.FileSystemLabel -eq $label -and $_.DriveLetter } |
-        Select-Object -First 1
+    $all = Get-DrivesByLabel $label
+    if ($all.Count -gt 1) {
+        $letters = ($all | ForEach-Object { $_.DriveLetter + ':' }) -join ', '
+        Say "ERROR: found more than one '$label' drive ($letters)." 'Red'
+        Say "Plug in only ONE board at a time, then run this again." 'Yellow'
+        Read-Host 'Press Enter to exit'
+        exit 1
+    }
+    $all | Select-Object -First 1
 }
 
 function Wait-ForDrive($label, $timeoutSec) {
