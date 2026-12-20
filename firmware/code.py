@@ -1,22 +1,27 @@
-# Windows 11 OOBE "local account" injector for the nologo RP2040-USB board,
+# Windows 11 OOBE local-account stick for the nologo RP2040-USB board,
 # running CircuitPython.
 #
-# Plugged into a Windows 11 PC sitting at first-time setup (OOBE), it:
-#   1. presses Shift+F10 to open a command prompt
-#   2. types one command line that
-#        - runs BypassNRO.cmd (sets the bypass flag and reboots) if it exists, or
-#        - opens the local-account dialog with "start ms-cxh:localonly" otherwise
+# Plugged into a Windows 11 PC at first-time setup (OOBE), when armed it:
+#   1. waits STARTUP_DELAY, then presses Shift+F10 to open a command prompt
+#   2. shows a PURPLE/GREEN "click window" (CLICK_WINDOW s) so you can click the
+#      cmd window to give it keyboard focus
+#   3. types one guarded command (see METHOD) and presses Enter
+#
+# METHOD = "reboot" (default): run BypassNRO.cmd if present, else set the
+#   BypassNRO registry flag; then the PC reboots to the local-account OOBE path.
+# METHOD = "dialog": types start ms-cxh:localonly (no reboot) instead.
 #
 # Status feedback uses the onboard WS2812 NeoPixel on GPIO22 (schematic net
-# "NEOPIX"). Diagnostics also print to the USB serial console.
+# "NEOPIX", RGB byte order). Diagnostics also print to the USB serial console.
 #
 # LED meaning:
-#   solid blue             idle / disarmed
-#   solid yellow           armed, waiting out STARTUP_DELAY
-#   yellow while typing     sending keystrokes
-#   5 green flashes + solid green   SUCCESS: every keystroke was delivered
-#   solid red              FAILURE: a keystroke could not be delivered, or an
-#                          error occurred, or no HID keyboard was found
+#   solid blue                   idle / disarmed
+#   solid yellow                 armed, waiting out STARTUP_DELAY
+#   PURPLE/GREEN alternating     CLICK WINDOW: click the cmd window now
+#   yellow flicker               typing the command
+#   5 green flashes + solid green   all keystrokes were sent
+#   solid red                    a keystroke failed, an error occurred, or no
+#                                HID keyboard was found
 
 import time
 import board
@@ -106,30 +111,6 @@ class Sender:
 
     def keys(self, *codes):
         return self._retry(self.kbd.send, *codes)
-
-    def alt_tab(self, count=2):
-        # Hold Alt down the whole time, tap Tab `count` times, pause so the
-        # Alt+Tab switcher commits the selection, THEN release Alt. Releasing Alt
-        # too soon is why a fast Alt+Tab can appear to do nothing.
-        try:
-            self.kbd.press(Keycode.ALT)
-            time.sleep(0.5)                 # let the switcher appear
-            for _ in range(count):
-                self.kbd.press(Keycode.TAB)
-                time.sleep(0.12)
-                self.kbd.release(Keycode.TAB)
-                time.sleep(0.5)             # let the highlight move and settle
-            time.sleep(0.5)                 # settle on the final selection
-            self.kbd.release(Keycode.ALT)   # commit the switch
-            return True
-        except Exception as e:
-            print("alt_tab error", repr(e))
-            try:
-                self.kbd.release_all()
-            except Exception:
-                pass
-            self.ok = False
-            return False
 
     def text(self, s):
         # Type in small chunks so a stall affects only a chunk, not the whole

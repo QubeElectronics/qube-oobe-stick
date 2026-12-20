@@ -123,12 +123,13 @@ if ($missing.Count -eq 0) {
     Line
     Say ''
     Say 'How to use it:' 'Cyan'
-    Say '  1. At Windows 11 setup, choose United Kingdom region AND keyboard.'
+    Say '  1. At Windows 11 setup, choose your region AND keyboard (match LAYOUT).'
     Say '  2. Go to the "Let''s connect you to a network" screen.'
-    Say '  3. Plug this board in.'
-    Say '  4. Watch the onboard light:'
-    Say '       yellow = waiting, then 5 green flashes + solid green = success,'
-    Say '       solid red = a problem (unplug, replug to retry).'
+    Say '  3. Plug this board in and watch the onboard light.'
+    Say '  4. When it alternates PURPLE/GREEN, CLICK the black Command Prompt'
+    Say '     window once (this gives it keyboard focus).'
+    Say '  5. It types the command: 5 green flashes + solid green = sent OK;'
+    Say '     solid red = a problem (unplug, replug to retry).'
     Say ''
     Say 'Note: it is ARMED. Do not plug it into a working PC.' 'Yellow'
 } else {
