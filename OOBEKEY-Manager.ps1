@@ -115,17 +115,14 @@ try {
         Say ''
         Line
         Say 'Options:' 'Cyan'
-        Say '  1  Show status'
-        Say '  2  Show full config'
+        Say '  1  Show full config (with explanations)'
+        Say '  2  Show status (quick summary)'
         Say '  3  Change keyboard layout (how-to)'
         Say '  4  Factory reset (re-flash) - how-to'
         Say '  Q  Quit (board resumes normal use on next power-up)'
         $ch = (Read-Host 'Choose').Trim().ToUpper()
         switch ($ch) {
             '1' {
-                foreach ($l in (Send-Cmd $sp 'STATUS' 2)) { if ($l -match '^MGR-STATUS') { Say ('  ' + ($l -replace '^MGR-STATUS ', '')) 'Cyan' } }
-            }
-            '2' {
                 $lines = Send-Cmd $sp 'CONFIG' 3
                 $show = $false
                 foreach ($l in $lines) {
@@ -133,6 +130,9 @@ try {
                     if ($l -match 'MGR-CONFIG-END') { $show = $false; continue }
                     if ($show) { Say ('  ' + $l) }
                 }
+            }
+            '2' {
+                foreach ($l in (Send-Cmd $sp 'STATUS' 2)) { if ($l -match '^MGR-STATUS') { Say ('  ' + ($l -replace '^MGR-STATUS ', '')) 'Cyan' } }
             }
             '3' {
                 # Show current layout, then explain how to change it by editing
