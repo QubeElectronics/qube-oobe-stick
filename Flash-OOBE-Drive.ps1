@@ -120,6 +120,9 @@ for ($i = 1; $i -le 12; $i++) {
         Copy-Item (Join-Path $Payload 'code.py')   $dst -Force -ErrorAction Stop
         Copy-Item (Join-Path $Payload 'config.py') $dst -Force -ErrorAction Stop
         Copy-Item (Join-Path $Payload 'boot.py')   $dst -Force -ErrorAction Stop
+        # Carry the Manager on the key itself, so it is always available.
+        Copy-Item (Join-Path $Payload 'OOBEKEY-Manager.ps1')  $dst -Force -ErrorAction Stop
+        Copy-Item (Join-Path $Payload 'OOBEKEY Manager.cmd')  $dst -Force -ErrorAction Stop
         if (-not (Test-Path ($dst + 'lib'))) { New-Item -ItemType Directory -Path ($dst + 'lib') | Out-Null }
         Copy-Item (Join-Path $Payload 'lib\*') ($dst + 'lib\') -Recurse -Force -ErrorAction Stop
         $copied = $true
@@ -139,7 +142,9 @@ if (-not $copied) {
 Say ''
 Say 'Verifying...'
 $dst = $cpLetter + ':\'
-$need = @('code.py','config.py','boot.py','lib\adafruit_hid\__init__.mpy',
+$need = @('code.py','config.py','boot.py',
+          'OOBEKEY-Manager.ps1','OOBEKEY Manager.cmd',
+          'lib\adafruit_hid\__init__.mpy',
           'lib\neopixel.mpy','lib\adafruit_pixelbuf.mpy',
           'lib\keyboard_layout_win_uk.mpy','lib\keycode_win_uk.mpy')
 $missing = @()

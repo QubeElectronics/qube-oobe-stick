@@ -208,12 +208,21 @@ seconds (solid cyan) listening on the serial console; the Manager sends the
 handshake in that window, so the board enters manager mode and never runs the
 keyboard payload.
 
+The Manager is also carried ON the key itself: the flasher copies
+`OOBEKEY-Manager.ps1` and `OOBEKEY Manager.cmd` to the OOBEKEY drive, so you
+always have it even on a PC that does not have the repo.
+
 USE IT IN THIS ORDER (important):
-  1. Start `OOBEKEY Manager.cmd` FIRST.
-  2. When it says "Waiting for the board", THEN plug the board in.
-If you plug in before starting the Manager, the stick may fire its payload (it
-is always armed). That is also why you should not leave it plugged into your own
-working PC.
+  1. Get the Manager onto the PC / ready to run. If the PC does not have it,
+     plug the key in once (it will type into whatever is focused, so use an
+     empty Notepad or an idle desktop), copy `OOBEKEY Manager.cmd` +
+     `OOBEKEY-Manager.ps1` off the OOBEKEY drive, then unplug.
+  2. Start `OOBEKEY Manager.cmd` FIRST.
+  3. When it says "Waiting for the board", THEN plug the key in.
+Why the dance: the stick is always armed and a USB keyboard types the instant
+the PC sees it, nothing on the PC can intercept it first. The handshake only
+works if the Manager is already running when you plug in. Do not leave the key
+in a working PC.
 
 Manager options:
   - Show status and full config.
@@ -238,8 +247,9 @@ Manager options:
 ## Repository layout
 
 - `firmware/`  - editable source: `code.py`, `config.py`, `boot.py`
-- `payload/`   - what the flasher deploys: the CircuitPython UF2, the firmware,
-  and the `lib/` folder (HID, NeoPixel, UK layout). Self-contained.
+- `payload/`   - what the flasher deploys to the key: the CircuitPython UF2, the
+  firmware, the `lib/` folder (HID, NeoPixel, layouts), and a copy of the Manager
+  so the key carries its own manager. Self-contained.
 - `tools/`     - serial/diagnostic helpers (PowerShell).
 - `Flash OOBE Drive.cmd` / `Flash-OOBE-Drive.ps1` - the double-click flasher.
 - `OOBEKEY Manager.cmd` / `OOBEKEY-Manager.ps1` - the safe handshake manager.
