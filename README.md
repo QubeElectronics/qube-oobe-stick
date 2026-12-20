@@ -64,8 +64,11 @@ wiring): [images/rp2040-schematic.png](images/rp2040-schematic.png)
 
 ## What it does (flow)
 
-On power-up, when armed, the board:
+The stick is always armed (single-purpose, no mode to forget). On power-up:
 
+0. MANAGER LISTEN (solid cyan, `MANAGER_LISTEN` seconds): if a PC running the
+   Manager tool sends the handshake now, the board enters safe manager mode and
+   never types (see "Manager tool"). Otherwise it continues:
 1. Waits `STARTUP_DELAY` seconds (solid yellow).
 2. Sends `Shift+F10` to open the OOBE command prompt.
 3. CLICK WINDOW: the pixel alternates PURPLE/GREEN for `CLICK_WINDOW` seconds.
@@ -131,8 +134,9 @@ is ASCII and those layouts cannot type it directly.
 
 ## LED status (onboard NeoPixel, GP22, RGB order)
 
-- solid blue                   idle / disarmed
-- solid yellow                 armed, waiting out STARTUP_DELAY
+- solid cyan                   MANAGER LISTEN window (send handshake to manage)
+- solid blue                   startup / nothing to do
+- solid yellow                 waiting out STARTUP_DELAY
 - PURPLE/GREEN alternating     CLICK WINDOW: click the cmd window now
 - yellow flicker               typing the command (activity)
 - 5 green flashes + SOLID GREEN   all keystrokes were sent
@@ -146,22 +150,28 @@ continuing to the local-account path.
 
 ## Configuration (payload/config.py)
 
-- `LAYOUT` ("UK"/"US"): must match the target PC's OOBE keyboard, or symbols
+- `LAYOUT` ("UK"/"US"/...): must match the target PC's OOBE keyboard, or symbols
   like `\ : | @` type wrong. (This was a real bug: US layout mangles UK symbols.)
+  See the layout table above.
 - `PIXEL_ORDER` ("RGB"): this board's WS2812 byte order. Leave as RGB.
-- `ARMED` (True): set False to disable (board shows blue, types nothing).
-- `TEST_MODE` (False): see "Safe self-test" below.
-- `STARTUP_DELAY` (6s): wait after power-on before Shift+F10.
+- `MANAGER_LISTEN` (3s): cyan window to catch the Manager handshake at power-on.
+  Set 0 to disable the handshake.
+- `STARTUP_DELAY` (6s): wait after the listen window before Shift+F10.
 - `CMD_OPEN_DELAY` (3s): wait for the cmd window after Shift+F10.
 - `CLICK_WINDOW` (5s): purple/green window for you to click the cmd window.
 - `METHOD` ("reboot"/"dialog"): bypass method (see above).
 - `REQUIRE_OOBE_USER` (True): the defaultuser0 guard. Leave on.
+- `ARMED` (True): the stick is meant to stay armed (single-purpose). Setting
+  False makes it do nothing; prefer using the Manager tool for safe handling
+  rather than toggling this, so you never forget to turn it back on.
+- `TEST_MODE` (False): see "Safe self-test" below.
 
 ## Safe self-test (no command, into Notepad)
 
 Before trusting it at a real OOBE, prove the keystrokes and layout on your own PC:
 
-1. Set `TEST_MODE = True` in `config.py` (and re-flash, or edit on CIRCUITPY).
+1. Set `TEST_MODE = True` in `config.py` (edit it on the OOBEKEY drive, or
+   re-flash).
 2. Open Notepad and click into it.
 3. Replug the board. It types `TEST_MARKER` where the cursor is and runs no
    command. Check every character is correct (especially `\ : | & ( )`).
@@ -176,7 +186,42 @@ To disable entirely: `ARMED = False`.
   BOOT button while plugging it in (gives the RPI-RP2 bootloader drive), then run
   the flasher.
 - Manual: copy `payload/circuitpython.uf2` to the RPI-RP2 drive, then copy
-  `payload/*.py` and `payload/lib/` onto the resulting CIRCUITPY drive.
+  `payload/*.py` and `payload/lib/` onto the resulting board drive.
+
+**IMPORTANT when (re)flashing or configuring on a normal PC:**
+An ARMED stick types as soon as it is plugged in. On a normal running desktop
+(not OOBE) that means it opens a cmd window and sends keystrokes into whatever
+window has focus, which can trigger random actions. When you plug it into your
+own PC to flash or reconfigure:
+  - Best: use the Manager tool (start it FIRST, then plug in). It catches the
+    board via the serial handshake so it never types.
+  - Or flash while the board is in BOOTSEL mode (hold BOOT while plugging in),
+    which never runs the payload.
+  - If the board does start typing, keep focus on a harmless empty window (an
+    empty Notepad) until it finishes; do not click around.
+
+## Manager tool (safe handling on a normal PC)
+
+`OOBEKEY Manager.cmd` (double-click) lets you inspect the board on a normal PC
+WITHOUT it typing. It works via a handshake: at power-on the board spends a few
+seconds (solid cyan) listening on the serial console; the Manager sends the
+handshake in that window, so the board enters manager mode and never runs the
+keyboard payload.
+
+USE IT IN THIS ORDER (important):
+  1. Start `OOBEKEY Manager.cmd` FIRST.
+  2. When it says "Waiting for the board", THEN plug the board in.
+If you plug in before starting the Manager, the stick may fire its payload (it
+is always armed). That is also why you should not leave it plugged into your own
+working PC.
+
+Manager options:
+  - Show status and full config.
+  - Change keyboard layout: the Manager shows the current layout and valid
+    codes, then tells you to edit `LAYOUT` in `config.py` on the OOBEKEY drive
+    (the board cannot rewrite its own filesystem while plugged into a PC, so you
+    edit the file directly in Notepad, which is reliable).
+  - Factory reset: guided re-flash via BOOTSEL + the Flasher.
 
 ## Diagnostics (tools/)
 
@@ -185,8 +230,8 @@ To disable entirely: `ARMED = False`.
 - `color_confirm.ps1 -Port COM<n>`: cycles the status colours to verify pixel
   order.
 - `reset_board.ps1 -Port COM<n>`: soft-resets the board over serial.
-- If CIRCUITPY ever reports "write protected" after lots of replugging, a full
-  unplug/replug (power cycle) clears it.
+- If the OOBEKEY drive ever reports "write protected" after lots of replugging,
+  a full unplug/replug (power cycle) clears it.
 - If it boots into CircuitPython "safe mode", that is from holding BOOT at
   power-on; replug without touching BOOT to exit.
 
@@ -197,6 +242,7 @@ To disable entirely: `ARMED = False`.
   and the `lib/` folder (HID, NeoPixel, UK layout). Self-contained.
 - `tools/`     - serial/diagnostic helpers (PowerShell).
 - `Flash OOBE Drive.cmd` / `Flash-OOBE-Drive.ps1` - the double-click flasher.
+- `OOBEKEY Manager.cmd` / `OOBEKEY-Manager.ps1` - the safe handshake manager.
 
 ## Credits / third-party
 
@@ -208,9 +254,11 @@ Bundled in `payload/lib/` under the MIT License:
 ## Scope / safety
 
 - Use only on machines you own or are authorized to set up.
-- Keep `ARMED = False` whenever the stick is plugged into your own working PC
-  (while armed it opens a cmd window and types on any PC; the guard stops the
-  command doing harm on a normal desktop, but it still opens the window).
+- The stick is always armed. Plugged into any PC it opens a cmd window and types
+  after its delay. The `defaultuser0` guard stops the command doing harm on a
+  normal desktop, but it still types, so don't leave it in a working PC.
+- To handle/inspect it safely on a normal PC, start the Manager tool FIRST and
+  plug in during the cyan window; it then never types.
 - This is a convenience tool for your own first-time setup. It is not for use on
   machines you do not control.
 

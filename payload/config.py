@@ -28,6 +28,12 @@ ARMED = True
 TEST_MODE = False
 TEST_MARKER = r"if exist %SystemRoot%\System32\oobe\BypassNRO.cmd (BypassNRO) else (reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE /v BypassNRO /t REG_DWORD /d 1 /f & start ms-cxh:localonly)"
 
+# Seconds the board listens for the Manager tool's handshake at power-on (pixel
+# CYAN) before it does anything else. If the Manager (running on the PC) sends
+# the handshake in this window, the board enters safe manager mode and never
+# types. Set to 0 to disable the handshake entirely.
+MANAGER_LISTEN = 3
+
 # Seconds to wait after the board powers on before typing. You plug in at the
 # network screen (OOBE already loaded), so this only needs to cover Windows
 # enumerating the USB keyboard. 6s is a comfortable margin.

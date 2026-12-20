@@ -52,13 +52,20 @@ BYPASS_REBOOT = "if exist " + NRO + " (" + NRO + ") else (" + REGFLAG + ")"
 BYPASS_DIALOG = "start ms-cxh:localonly"
 OOBE_GUARD = r"whoami | findstr /i defaultuser0 >nul && "
 
-# Status colors (R, G, B), dimmed.
+# Status colors (R, G, B), dimmed. Each can be overridden in config.py (e.g.
+# BLUE = (0, 0, 60)); the Manager tool can set these.
 OFF = (0, 0, 0)
-BLUE = (0, 0, 40)
-YELLOW = (40, 30, 0)
-GREEN = (0, 40, 0)
-RED = (50, 0, 0)
-PURPLE = (30, 0, 40)
+BLUE = getattr(config, "BLUE", (0, 0, 40))
+YELLOW = getattr(config, "YELLOW", (40, 30, 0))
+GREEN = getattr(config, "GREEN", (0, 40, 0))
+RED = getattr(config, "RED", (50, 0, 0))
+PURPLE = getattr(config, "PURPLE", (30, 0, 40))
+CYAN = getattr(config, "CYAN", (0, 40, 40))   # "listening for manager" window
+
+# The Manager tool sends this line over the serial console right after plug-in.
+# If the board sees it during the listen window, it enters manager mode and does
+# NOT type anything.
+HANDSHAKE = "OOBEKEY-MGR"
 
 
 def make_pixel():
@@ -141,6 +148,88 @@ def failure(px, why):
     set_color(px, RED)                # stay solid red
 
 
+def read_line_nonblocking():
+    # Read a line from the serial console if bytes are waiting, else "".
+    import sys
+    if supervisor.runtime.serial_bytes_available:
+        try:
+            return sys.stdin.readline().strip()
+        except Exception:
+            return ""
+    return ""
+
+
+def listen_for_manager(px, seconds):
+    # During this window the pixel is CYAN. If the Manager's handshake line
+    # arrives on the serial console, return True (-> enter manager mode, no
+    # typing). Otherwise return False after `seconds` and the payload proceeds.
+    set_color(px, CYAN)
+    print("listening for manager handshake for", seconds, "s")
+    t_end = time.monotonic() + seconds
+    buf = ""
+    while time.monotonic() < t_end:
+        if supervisor.runtime.serial_bytes_available:
+            line = read_line_nonblocking()
+            if HANDSHAKE in line or HANDSHAKE in buf + line:
+                return True
+            buf = line
+        time.sleep(0.05)
+    return False
+
+
+def manager_mode(px):
+    # Safe mode: NO keystrokes are ever sent here. Prints status and accepts
+    # simple serial commands. Pixel is CYAN (steady) to show manager mode.
+    import sys
+    set_color(px, CYAN)
+    print("MGR-MODE ready")
+    print("MGR-STATUS layout=%s method=%s startup=%s click=%s" % (
+        getattr(config, "LAYOUT", "US"),
+        getattr(config, "METHOD", "reboot"),
+        getattr(config, "STARTUP_DELAY", 6),
+        getattr(config, "CLICK_WINDOW", 5),
+    ))
+    print("MGR-CMDS: STATUS | CONFIG | RESET | EXIT")
+    while True:
+        line = ""
+        if supervisor.runtime.serial_bytes_available:
+            try:
+                line = sys.stdin.readline().strip()
+            except Exception:
+                line = ""
+        if not line:
+            time.sleep(0.05)
+            continue
+        cmd = line.upper()
+        if cmd == "STATUS":
+            print("MGR-STATUS layout=%s method=%s startup=%s click=%s" % (
+                getattr(config, "LAYOUT", "US"),
+                getattr(config, "METHOD", "reboot"),
+                getattr(config, "STARTUP_DELAY", 6),
+                getattr(config, "CLICK_WINDOW", 5),
+            ))
+        elif cmd == "CONFIG":
+            try:
+                print("MGR-CONFIG-BEGIN")
+                print(open("config.py").read())
+                print("MGR-CONFIG-END")
+            except Exception as e:
+                print("MGR-ERR", e)
+        elif cmd == "RESET":
+            # CircuitPython cannot rewrite its own filesystem while the host has
+            # the USB drive mounted ("Cannot remount when visible via USB"), so a
+            # true in-place factory reset is not possible here. Direct the user
+            # to the reliable path: re-flash via BOOTSEL with the Flasher tool.
+            print("MGR-RESET-INFO Factory reset is done by re-flashing:")
+            print("MGR-RESET-INFO 1) unplug, hold BOOT, replug -> RPI-RP2 drive")
+            print("MGR-RESET-INFO 2) run Flash OOBE Drive.cmd to reinstall clean")
+        elif cmd == "EXIT":
+            print("MGR-BYE")
+            return
+        else:
+            print("MGR-UNKNOWN", cmd)
+
+
 def main():
     px = make_pixel()
     set_color(px, BLUE)
@@ -193,6 +282,15 @@ def main():
     if not config.ARMED:
         print("disarmed: ARMED is False.")
         set_color(px, BLUE)
+        return
+
+    # Manager handshake window (CYAN). If a PC running the Manager tool sends the
+    # handshake now, enter safe manager mode and never type. Otherwise fall
+    # through to the normal payload. This is how the stick is inspected/reset
+    # safely without arm/disarm toggling.
+    listen = getattr(config, "MANAGER_LISTEN", 3)
+    if listen > 0 and listen_for_manager(px, listen):
+        manager_mode(px)
         return
 
     set_color(px, YELLOW)

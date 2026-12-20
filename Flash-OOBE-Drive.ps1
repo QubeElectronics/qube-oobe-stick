@@ -54,9 +54,26 @@ Say ''
 # Sanity: payload present
 if (-not (Test-Path $Uf2)) { Say "ERROR: payload not found next to this script ($Payload)." 'Red'; Read-Host 'Press Enter to exit'; exit 1 }
 
+# The CircuitPython drive is CIRCUITPY on a freshly-flashed board, then this
+# project's boot.py renames it to OOBEKEY on the next boot. Match either.
+function Get-CpDrive {
+    $d = Get-DriveByLabel 'OOBEKEY'
+    if (-not $d) { $d = Get-DriveByLabel 'CIRCUITPY' }
+    return $d
+}
+function Wait-ForCpDrive($timeoutSec) {
+    $deadline = (Get-Date).AddSeconds($timeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        $v = Get-CpDrive
+        if ($v -and (Test-Path ($v.DriveLetter + ':\'))) { return $v.DriveLetter }
+        Start-Sleep -Milliseconds 700
+    }
+    return $null
+}
+
 # --- Step 1: find the board ---
 $rpi = Get-DriveByLabel 'RPI-RP2'
-$cp  = Get-DriveByLabel 'CIRCUITPY'
+$cp  = Get-CpDrive
 
 if (-not $rpi -and -not $cp) {
     Say 'No board detected.' 'Yellow'
@@ -68,7 +85,7 @@ if (-not $rpi -and -not $cp) {
     while ((Get-Date) -lt $deadline -and -not $rpi -and -not $cp) {
         Start-Sleep -Milliseconds 700
         $rpi = Get-DriveByLabel 'RPI-RP2'
-        $cp  = Get-DriveByLabel 'CIRCUITPY'
+        $cp  = Get-CpDrive
     }
 }
 
@@ -77,13 +94,13 @@ if ($rpi) {
     Say "Board is in bootloader mode (RPI-RP2 on $($rpi.DriveLetter):)." 'Green'
     Say 'Flashing CircuitPython...'
     Copy-Item $Uf2 ($rpi.DriveLetter + ':\') -Force
-    Say 'Waiting for the board to reboot as CIRCUITPY...'
-    $cpLetter = Wait-ForDrive 'CIRCUITPY' 40
-    if (-not $cpLetter) { Say 'ERROR: CIRCUITPY did not appear after flashing.' 'Red'; Read-Host 'Press Enter to exit'; exit 1 }
+    Say 'Waiting for the board to reboot as a CircuitPython drive...'
+    $cpLetter = Wait-ForCpDrive 40
+    if (-not $cpLetter) { Say 'ERROR: CircuitPython drive did not appear after flashing.' 'Red'; Read-Host 'Press Enter to exit'; exit 1 }
     Say "CircuitPython ready on ${cpLetter}:." 'Green'
 }
 elseif ($cp) {
-    Say "Board already runs CircuitPython (CIRCUITPY on $($cp.DriveLetter):)." 'Green'
+    Say "Board already runs CircuitPython ($($cp.FileSystemLabel) on $($cp.DriveLetter):)." 'Green'
     Say 'Reusing it. (For a clean re-flash, exit, hold BOOT while plugging in, and re-run.)'
     $cpLetter = $cp.DriveLetter
 }
@@ -113,7 +130,7 @@ for ($i = 1; $i -le 12; $i++) {
     }
 }
 if (-not $copied) {
-    Say 'ERROR: could not write to CIRCUITPY (write protected).' 'Red'
+    Say 'ERROR: could not write to the board drive (write protected).' 'Red'
     Say 'Fix: unplug the board, wait 5 seconds, plug back in, then run this again.' 'Yellow'
     Read-Host 'Press Enter to exit'; exit 1
 }
