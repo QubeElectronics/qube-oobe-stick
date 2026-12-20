@@ -1,0 +1,183 @@
+# Windows 11 OOBE local-account stick (RP2040)
+
+A plug-and-go USB stick, built from a nologo "RP2040-USB" board running
+CircuitPython, that acts as a USB keyboard. Plug it into a Windows 11 PC sitting
+at first-time setup (OOBE) and it types the command that removes the network /
+Microsoft-account wall, so you can create a local account.
+
+Status: VERIFIED WORKING on real hardware (a physical laptop at OOBE), on both
+en-US and en-GB Windows 11 26H2.
+
+Scope: the stick gets you TO Windows' local-account path. It does NOT fill in a
+username or password, you create the account yourself. It just removes the wall
+that blocks the offline/local option.
+
+## The board
+
+Built on a nologo "RP2040-USB" board (RP2040 with an onboard USB-A male plug, so
+it plugs straight into a PC with no cable):
+
+![nologo RP2040-USB board](images/rp2040-board.png)
+
+## Build one in 3 steps
+
+1. Get a nologo "RP2040-USB" board (or a compatible RP2040 with a WS2812
+   NeoPixel on GP22).
+2. On a Windows PC, plug the board in and double-click `Flash OOBE Drive.cmd`.
+   It flashes CircuitPython and copies the firmware from `payload/`. Wait for
+   "SUCCESS".
+3. Check `payload/config.py`: `LAYOUT` ("UK"/"US") must match the target PC's
+   OOBE keyboard layout. Re-run the flasher if you change anything.
+
+## How to use it at OOBE
+
+1. At Windows 11 setup, choose your region and keyboard. (On an en-GB image UK
+   is already the default; on a US image pick United Kingdom, or set
+   `LAYOUT = "US"` in config.)
+2. Reach the "Let's connect you to a network" screen.
+3. Plug the stick in.
+4. When the LED alternates PURPLE/GREEN, click the black Command Prompt window
+   once (this gives it keyboard focus).
+5. The stick types the bypass and presses Enter. The PC reboots (or opens the
+   local-account dialog) and you can finish with a local account.
+6. Unplug the stick.
+
+## Hardware
+
+- Board: nologo "RP2040-USB" (RP2040, 2MB flash, onboard USB-A male plug).
+- Status light: a single WS2812 NeoPixel on GPIO22 (schematic net "NEOPIX").
+  There is NO plain LED; `board.LED` does not exist. The pixel is RGB byte order
+  (not GRB), set via `PIXEL_ORDER = "RGB"` or red/green come out swapped.
+- Buttons: SW1 = BOOT/BOOTSEL, SW2 = RESET. NOTE: BOOT is wired to the flash
+  chip-select (QSPI_SS), not a GPIO, so it cannot be read as a button from
+  CircuitPython without crashing the board. Do not use it as a trigger.
+- Serial console (REPL) appears as a COM port for diagnostics.
+
+Board schematic (shows the NeoPixel on GP22 / net "NEOPIX" and the BOOT/RESET
+wiring): [images/rp2040-schematic.png](images/rp2040-schematic.png)
+
+## What it does (flow)
+
+On power-up, when armed, the board:
+
+1. Waits `STARTUP_DELAY` seconds (solid yellow).
+2. Sends `Shift+F10` to open the OOBE command prompt.
+3. CLICK WINDOW: the pixel alternates PURPLE/GREEN for `CLICK_WINDOW` seconds.
+   During this time you click the cmd window so it has keyboard focus. (The OOBE
+   cmd window often opens without focus, and a blind USB keyboard cannot win
+   that race, so the user gives it focus with one click.)
+4. Sends `Esc` (clears any QuickEdit mark-mode selection).
+5. Types one guarded command (under the chosen keyboard layout).
+6. Pixel flickers yellow while typing (activity light).
+7. Flashes green 5x then solid green, then presses Enter.
+
+The guard (`whoami | findstr /i defaultuser0`) means the command only acts when
+run as the OOBE account, so it is inert on a normal desktop.
+
+### Bypass methods (config `METHOD`)
+
+- `METHOD = "reboot"` (default):
+  - If `%SystemRoot%\System32\oobe\BypassNRO.cmd` exists, run it.
+  - Else set the flag directly:
+    `reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE /v BypassNRO
+    /t REG_DWORD /d 1 /f` then `shutdown /r /t 0`.
+  - Either way the PC reboots to an OOBE offering "I don't have internet" /
+    local account.
+- `METHOD = "dialog"`:
+  - Types `start ms-cxh:localonly`, opening the local-account dialog directly
+    with no reboot. Use on builds where the reboot methods are patched out but
+    the dialog handler still works.
+
+Three fallbacks total (BypassNRO.cmd, registry flag, ms-cxh dialog) so the stick
+keeps working as Microsoft removes individual methods over time. No single
+Windows version is guaranteed; it works as long as at least one method survives
+on that machine's patch level.
+
+## LED status (onboard NeoPixel, GP22, RGB order)
+
+- solid blue                   idle / disarmed
+- solid yellow                 armed, waiting out STARTUP_DELAY
+- PURPLE/GREEN alternating     CLICK WINDOW: click the cmd window now
+- yellow flicker               typing the command (activity)
+- 5 green flashes + SOLID GREEN   all keystrokes were sent
+- SOLID RED                    a keystroke could not be sent, an error occurred,
+                               or no HID keyboard was found. Replug to retry.
+
+Note: green means the board SENT the keystrokes without a USB error. A blind USB
+keyboard gets no confirmation they landed; clicking the cmd window during the
+purple/green window is what makes them land. The real proof of success is the PC
+continuing to the local-account path.
+
+## Configuration (payload/config.py)
+
+- `LAYOUT` ("UK"/"US"): must match the target PC's OOBE keyboard, or symbols
+  like `\ : | @` type wrong. (This was a real bug: US layout mangles UK symbols.)
+- `PIXEL_ORDER` ("RGB"): this board's WS2812 byte order. Leave as RGB.
+- `ARMED` (True): set False to disable (board shows blue, types nothing).
+- `TEST_MODE` (False): see "Safe self-test" below.
+- `STARTUP_DELAY` (6s): wait after power-on before Shift+F10.
+- `CMD_OPEN_DELAY` (3s): wait for the cmd window after Shift+F10.
+- `CLICK_WINDOW` (5s): purple/green window for you to click the cmd window.
+- `METHOD` ("reboot"/"dialog"): bypass method (see above).
+- `REQUIRE_OOBE_USER` (True): the defaultuser0 guard. Leave on.
+
+## Safe self-test (no command, into Notepad)
+
+Before trusting it at a real OOBE, prove the keystrokes and layout on your own PC:
+
+1. Set `TEST_MODE = True` in `config.py` (and re-flash, or edit on CIRCUITPY).
+2. Open Notepad and click into it.
+3. Replug the board. It types `TEST_MARKER` where the cursor is and runs no
+   command. Check every character is correct (especially `\ : | & ( )`).
+
+To disable entirely: `ARMED = False`.
+
+## Making more / re-flashing
+
+- `Flash OOBE Drive.cmd` (double-click) does everything: flashes CircuitPython if
+  the board is in bootloader mode, copies the firmware + libraries from
+  `payload/`, and verifies. For a clean re-flash of an existing board, hold the
+  BOOT button while plugging it in (gives the RPI-RP2 bootloader drive), then run
+  the flasher.
+- Manual: copy `payload/circuitpython.uf2` to the RPI-RP2 drive, then copy
+  `payload/*.py` and `payload/lib/` onto the resulting CIRCUITPY drive.
+
+## Diagnostics (tools/)
+
+- `readserial.ps1 -Port COM<n> -SoftReload`: reads the board's serial output and
+  re-runs code.py. Shows HID device count, layout, method, and any error.
+- `color_confirm.ps1 -Port COM<n>`: cycles the status colours to verify pixel
+  order.
+- `reset_board.ps1 -Port COM<n>`: soft-resets the board over serial.
+- If CIRCUITPY ever reports "write protected" after lots of replugging, a full
+  unplug/replug (power cycle) clears it.
+- If it boots into CircuitPython "safe mode", that is from holding BOOT at
+  power-on; replug without touching BOOT to exit.
+
+## Repository layout
+
+- `firmware/`  - editable source: `code.py`, `config.py`, `boot.py`
+- `payload/`   - what the flasher deploys: the CircuitPython UF2, the firmware,
+  and the `lib/` folder (HID, NeoPixel, UK layout). Self-contained.
+- `tools/`     - serial/diagnostic helpers (PowerShell).
+- `Flash OOBE Drive.cmd` / `Flash-OOBE-Drive.ps1` - the double-click flasher.
+
+## Credits / third-party
+
+Bundled in `payload/lib/` under the MIT License:
+- CircuitPython and adafruit_hid / neopixel / adafruit_pixelbuf, (c) Adafruit.
+- keyboard_layout_win_uk / keycode_win_uk, from
+  Neradoc/Circuitpython_Keyboard_Layouts.
+
+## Scope / safety
+
+- Use only on machines you own or are authorized to set up.
+- Keep `ARMED = False` whenever the stick is plugged into your own working PC
+  (while armed it opens a cmd window and types on any PC; the guard stops the
+  command doing harm on a normal desktop, but it still opens the window).
+- This is a convenience tool for your own first-time setup. It is not for use on
+  machines you do not control.
+
+## License
+
+MIT, see `LICENSE`.

@@ -1,0 +1,17 @@
+# Windows install media - not redistributable, and far over GitHub's size limit
+*.iso
+*.esd
+*.wim
+
+# Downloaded build artifacts / scratch (regenerable, large)
+tmp/
+
+# Unrelated files
+*.avif
+picokey-case-*.zip
+
+# OS / editor noise
+Thumbs.db
+desktop.ini
+.DS_Store
+*.swp
